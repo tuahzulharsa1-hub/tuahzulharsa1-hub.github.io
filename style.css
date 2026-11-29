@@ -28,3 +28,15 @@ label{font-size:12px;color:var(--mu);display:block;margin-bottom:3px}
 .bar{height:8px;background:var(--bd);border-radius:6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--ok)}
 .note{font-size:12px;color:var(--mu)}
 @media print{nav,.noprint{display:none!important}body{background:#fff;color:#000}.card,.k div{border-color:#999}}
+textarea{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:6px;padding:7px 8px;width:100%;min-width:0;margin-top:6px;resize:vertical}
+.paper{background:#fff;color:#000;padding:14px;font-size:12px;min-width:720px;border:1px solid var(--bd)}
+.paper b{font-weight:700}.c{text-align:center}.r{text-align:right}
+table.rp{border-collapse:collapse;width:100%;margin:4px 0 10px}
+table.rp th,table.rp td{border:1px solid #000;padding:3px 5px;white-space:normal;font-size:12px;color:#000}
+table.rp th{background:#eee;text-align:center}
+table.mt{width:auto;margin:8px 0}table.mt td{border:0;padding:1px 8px 1px 0;white-space:normal;color:#000}
+table.sg{width:100%;margin-top:14px}table.sg td{border:0;vertical-align:top;white-space:normal;color:#000}
+.box{border:1px solid #000;min-height:50px;padding:5px;margin:4px 0 10px}
+svg .ax{fill:var(--mu);font-size:11px}svg .gl{stroke:var(--bd)}
+svg .lp{fill:none;stroke:var(--ac);stroke-width:2.5}svg .la{fill:none;stroke:var(--ok);stroke-width:2.5}
+@media print{.paper{border:0;padding:0;min-width:0}.sc{overflow:visible}}
