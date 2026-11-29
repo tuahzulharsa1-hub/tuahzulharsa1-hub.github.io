@@ -3,7 +3,7 @@ const DEF={name:"",proyek:"",lokasi:"",inst:"PEMERINTAH KOTA DUMAI",dinas:"DINAS
 sign:[{role:"Pejabat Pembuat Komitmen (PPK)",org:"",nama:"",jab:"NIP."},{role:"Pejabat Pelaksana Teknis Kegiatan",org:"",nama:"",jab:"NIP."},{role:"Konsultan Pengawas",org:"",nama:"",jab:"Inspector"},{role:"Kontraktor Pelaksana",org:"",nama:"",jab:"Pelaksana Lapangan"}],
 items:[{id:1,name:"Galian tanah",unit:"m3",vol:120,price:45000},{id:2,name:"Urugan pasir bawah",unit:"m3",vol:12,price:280000},{id:3,name:"Pasangan batu 1:4",unit:"m3",vol:70,price:1150000},{id:4,name:"Plesteran 1:3",unit:"m2",vol:300,price:65000},{id:5,name:"Beton penutup K-225",unit:"m3",vol:10,price:1900000}],logs:[],days:{},nid:10};
 let S=load(),tab="item",rt="harian",rd=today(),pdate=today();
-function load(){const d=JSON.parse(JSON.stringify(DEF));try{const r=localStorage.getItem(KEY);if(r)Object.assign(d,JSON.parse(r))}catch(e){}if(!d.days)d.days={};return d}
+function load(){const d=JSON.parse(JSON.stringify(DEF));try{const r=localStorage.getItem(KEY);if(r)Object.assign(d,JSON.parse(r))}catch(e){}if(!d.days)d.days={};if(!d.ks)d.ks={saved:[],pm:{}};return d}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function $(s){return document.querySelector(s)}
 function today(){return fmtD(new Date())}
@@ -16,12 +16,12 @@ const hari=s=>pd(s).toLocaleDateString("id-ID",{weekday:"long"});
 const N=(x,d=2)=>(+x||0).toLocaleString("id-ID",{maximumFractionDigits:d});
 const Rp=x=>"Rp"+N(x,0);
 const E=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const tabs={item:"Item & Data",mat:"Material",prog:"Catatan Harian",kurva:"Kurva S",lap:"Laporan"};
+const tabs={item:"Item & Data",mat:"Saluran",kalk:"Kalkulator",prog:"Catatan Harian",kurva:"Kurva S",lap:"Laporan"};
 function go(t){tab=t;render()}
 function render(){
 $("#nav").innerHTML=Object.entries(tabs).map(([k,v])=>`<button class="${k==tab?"on":""}" onclick="go('${k}')">${v}</button>`).join("");
-$("#v").innerHTML={item:vItem,mat:vMat,prog:vProg,kurva:vKurva,lap:vLap}[tab]();
-if(tab=="mat")calcMat()}
+$("#v").innerHTML={item:vItem,mat:vMat,kalk:vKalk,prog:vProg,kurva:vKurva,lap:vLap}[tab]();
+if(tab=="mat")calcMat();if(tab=="kalk"&&ksSub=="hitung"&&ksCur)ksUpd()}
 const total=()=>S.items.reduce((a,i)=>a+i.vol*i.price,0);
 function setP(p,v){const k=p.split(".");let o=S;for(let i=0;i<k.length-1;i++)o=o[k[i]];o[k[k.length-1]]=v;save()}
 function fld(l,p,t="text"){let o=S;p.split(".").forEach(x=>o=o[x]);return `<div><label>${l}</label><input type="${t}" value="${E(o)}" onchange="setP('${p}',${t=="number"?"+this.value":"this.value"})"></div>`}
@@ -64,6 +64,75 @@ const batu=pas*g("kb")*w,semen=(pas*g("ks")+pl*g("ps"))*w,pasir=(pas*g("kp")+pl*
 $("#mr").innerHTML=`<h2>Volume pekerjaan</h2><div class="card sc"><table>${rows.map(r=>`<tr><td>${r[0]}</td><td class="n"><b>${N(r[1])}</b></td><td>${r[2]}</td></tr>`).join("")}</table></div>
 <h2>Kebutuhan material</h2><div class="k"><div><b>${N(batu)} m3</b><span>Batu kali</span></div><div><b>${N(semen)} kg</b><span>Semen (${N(semen/50,1)} sak 50 kg)</span></div><div><b>${N(pasir)} m3</b><span>Pasir</span></div></div>
 <p class="note">Salin volume ke tab Item Pekerjaan bila ingin dipakai sebagai volume kontrak.</p>`}
+
+const KSEM={"K-225":[371,698,1047],"K-175":[326,760,1029],"K-250":[384,692,1039],"K-300":[413,681,1021]};
+const KPL={"1:3":[7.776,.023],"1:4":[6.24,.024],"1:5":[5.184,.026]};
+const KCALC=[
+{id:"beton",nama:"Beton",ket:"Volume dan material beton",
+f:[["p","Panjang (m)",1],["l","Lebar (m)",.3],["t","Tinggi/tebal (m)",.4],["n","Jumlah elemen",1],["mutu","Mutu beton",["K-225","K-175","K-250","K-300"]],["w","Cadangan susut (%)",5]],
+run:v=>{const q=v.p*v.l*v.t*v.n,k=1+v.w/100,c=KSEM[v.mutu],s=q*c[0]*k,ps=q*c[1]*k,kr=q*c[2]*k;
+return{r:[["Volume beton",q,"m3"],["Semen",s,"kg"],["Semen sak 40 kg",Math.ceil(s/40),"sak"],["Pasir",ps,"kg"],["Pasir (1.400 kg/m3)",ps/1400,"m3"],["Kerikil",kr,"kg"],["Kerikil (1.350 kg/m3)",kr/1350,"m3"],["Air",q*215*k,"liter"]],
+v:[{n:"Beton "+v.mutu,u:"m3",q}],m:[{n:"Semen",u:"kg",q:s},{n:"Pasir",u:"m3",q:ps/1400},{n:"Kerikil",u:"m3",q:kr/1350}],
+rumus:"Volume = p x l x t x jumlah. Material = volume x koefisien per m3 x (1 + cadangan). Koefisien acuan umum untuk mutu terpilih; cocokkan dengan AHSP daerah Anda."}}},
+{id:"besi",nama:"Besi tulangan",ket:"Berat dan jumlah batang",
+f:[["d","Diameter (mm)",12],["n","Jumlah potongan",10],["L","Panjang tiap potongan (m)",6],["w","Cadangan sambungan/susut (%)",10]],
+run:v=>{const m=.006165*v.d*v.d,kg=m*v.L*v.n*(1+v.w/100),b=Math.ceil(v.L*v.n*(1+v.w/100)/12);
+return{r:[["Berat per meter",m,"kg/m"],["Berat besi",kg,"kg"],["Batang 12 m",b,"batang"]],v:[{n:"Besi D"+v.d,u:"kg",q:kg}],m:[{n:"Besi D"+v.d+" (batang 12 m)",u:"batang",q:b}],
+rumus:"Berat per meter = 0,006165 x d^2 (d dalam mm). Jumlah batang = panjang total x (1 + cadangan) / 12 m."}}},
+{id:"bata",nama:"Dinding bata",ket:"Bata, semen, dan pasir pasangan",
+f:[["p","Panjang dinding (m)",10],["t","Tinggi dinding (m)",3],["b","Luas bukaan pintu/jendela (m2)",3],["kb","Bata per m2",70],["ks","Semen per m2 (kg)",11.5],["kp","Pasir per m2 (m3)",.043]],
+run:v=>{const a=Math.max(0,v.p*v.t-v.b);return{r:[["Luas pasangan",a,"m2"],["Bata",Math.ceil(a*v.kb),"buah"],["Semen",a*v.ks,"kg"],["Pasir",a*v.kp,"m3"]],
+v:[{n:"Pasangan bata",u:"m2",q:a}],m:[{n:"Bata",u:"buah",q:Math.ceil(a*v.kb)},{n:"Semen",u:"kg",q:a*v.ks},{n:"Pasir",u:"m3",q:a*v.kp}],
+rumus:"Luas = p x t - bukaan. Material = luas x koefisien per m2. Koefisien awal untuk pasangan 1/2 bata; ubah sesuai AHSP."}}},
+{id:"plester",nama:"Plesteran",ket:"Semen dan pasir plesteran",
+f:[["a","Luas bidang (m2)",50],["t","Tebal (mm)",15],["m","Campuran",["1:4","1:3","1:5"]]],
+run:v=>{const c=KPL[v.m],k=v.t/15,s=v.a*c[0]*k,p=v.a*c[1]*k;return{r:[["Semen",s,"kg"],["Semen sak 40 kg",Math.ceil(s/40),"sak"],["Pasir",p,"m3"]],
+v:[{n:"Plesteran "+v.m,u:"m2",q:v.a}],m:[{n:"Semen",u:"kg",q:s},{n:"Pasir",u:"m3",q:p}],
+rumus:"Koefisien acuan per m2 untuk tebal 15 mm, diskalakan linear terhadap tebal. Cocokkan dengan AHSP."}}},
+{id:"galian",nama:"Galian tanah",ket:"Volume galian, tanah lepas, rit truk",
+f:[["p","Panjang (m)",10],["l","Lebar (m)",1],["d","Kedalaman (m)",1],["fk","Faktor kembang tanah",1.2],["kt","Kapasitas truk (m3)",4]],
+run:v=>{const q=v.p*v.l*v.d,lp=q*v.fk;return{r:[["Volume galian (padat)",q,"m3"],["Volume tanah lepas",lp,"m3"],["Rit truk",Math.ceil(lp/(v.kt||1)),"rit"]],
+v:[{n:"Galian tanah",u:"m3",q}],m:[],rumus:"Volume = p x l x kedalaman. Tanah lepas = volume x faktor kembang. Rit = tanah lepas / kapasitas truk."}}},
+{id:"keramik",nama:"Keramik lantai",ket:"Jumlah keramik dan dus",
+f:[["p","Panjang ruang (m)",4],["l","Lebar ruang (m)",3],["uk","Ukuran keramik (cm)",["40","30","50","60","80"]],["isi","Isi per dus (buah)",4],["w","Cadangan potong (%)",10]],
+run:v=>{const a=v.p*v.l,u=+v.uk/100,b=Math.ceil(a*(1+v.w/100)/(u*u)),d=Math.ceil(b/(v.isi||1));return{r:[["Luas lantai",a,"m2"],["Keramik",b,"buah"],["Dus",d,"dus"]],
+v:[{n:"Pasang keramik "+v.uk+"x"+v.uk,u:"m2",q:a}],m:[{n:"Keramik "+v.uk+"x"+v.uk,u:"dus",q:d}],rumus:"Jumlah = luas x (1 + cadangan) / luas satu keramik. Dus = jumlah / isi per dus."}}},
+{id:"cat",nama:"Cat dinding",ket:"Kebutuhan cat dan kaleng",
+f:[["a","Luas dinding (m2)",100],["lp","Jumlah lapis",2],["ds","Daya sebar (m2/liter)",10],["kk","Isi kemasan (liter)",5]],
+run:v=>{const l=v.a*v.lp/(v.ds||1),k=Math.ceil(l/(v.kk||1));return{r:[["Cat",l,"liter"],["Kemasan",k,"kaleng"]],v:[{n:"Pengecatan dinding",u:"m2",q:v.a}],m:[{n:"Cat",u:"liter",q:l}],
+rumus:"Cat = luas x lapis / daya sebar. Daya sebar mengikuti keterangan di kemasan."}}},
+{id:"pondasi",nama:"Pondasi batu kali",ket:"Volume pasangan dan material",
+f:[["p","Panjang total (m)",20],["a","Lebar atas (m)",.3],["b","Lebar bawah (m)",.6],["t","Tinggi (m)",.7],["kb","Batu per m3 (m3)",1.2],["ks","Semen per m3 (kg)",163],["kp","Pasir per m3 (m3)",.52]],
+run:v=>{const q=v.p*(v.a+v.b)/2*v.t;return{r:[["Volume pasangan",q,"m3"],["Batu kali",q*v.kb,"m3"],["Semen",q*v.ks,"kg"],["Pasir",q*v.kp,"m3"]],
+v:[{n:"Pasangan batu kali",u:"m3",q}],m:[{n:"Batu kali",u:"m3",q:q*v.kb},{n:"Semen",u:"kg",q:q*v.ks},{n:"Pasir",u:"m3",q:q*v.kp}],
+rumus:"Volume = panjang x (lebar atas + lebar bawah) / 2 x tinggi. Koefisien awal hanya acuan; sesuaikan dengan campuran dan AHSP yang dipakai."}}}];
+
+/* KALKULATOR MATERIAL */
+let ksCur=null,ksRes=null,ksSub="hitung";
+function vKalk(){
+const sw=`<div class="g noprint" style="margin-bottom:10px"><button class="b ${ksSub=="hitung"?"":"s"}" onclick="ksSub='hitung';ksCur=null;render()">Hitung</button><button class="b ${ksSub=="rekap"?"":"s"}" onclick="ksSub='rekap';render()">Rekap material (${S.ks.saved.length})</button></div>`;
+return sw+(ksSub=="rekap"?ksRekap():ksHitung())}
+function ksOpen(id){ksCur=KCALC.find(c=>c.id==id);ksRes=null;render()}
+function ksHitung(){
+if(!ksCur)return `<div class="gr">${KCALC.map(c=>`<button class="cd" onclick="ksOpen('${c.id}')"><b>${c.nama}</b><span>${c.ket}</span></button>`).join("")}</div>`;
+return `<p><button class="b s" onclick="ksCur=null;render()">← Semua kalkulator</button></p>
+<div class="card"><b>${ksCur.nama}</b><div class="g" style="margin-top:8px">${ksCur.f.map(([id,l,d])=>`<div><label>${l}</label>${Array.isArray(d)?`<select id="kf_${id}" onchange="ksUpd()">${d.map(o=>`<option>${o}</option>`).join("")}</select>`:`<input id="kf_${id}" type="number" step="any" value="${d}" oninput="ksUpd()">`}</div>`).join("")}</div></div>
+<div class="card" id="kout"></div>
+<div class="card"><label>Keterangan (mis. Saluran STA 0+000 s/d 0+100)</label><input id="kkt"><p><button class="b" onclick="ksSave()">Simpan ke rekap material</button> <button class="b s" onclick="ksAddItem()">Tambah ke Item Pekerjaan</button></p><div id="kok" class="note"></div></div>`}
+function ksUpd(){const v={};ksCur.f.forEach(([id,,d])=>{const e=document.getElementById("kf_"+id);v[id]=Array.isArray(d)?e.value:(+e.value||0)});ksRes=ksCur.run(v);
+$("#kout").innerHTML=`<table>${ksRes.r.map(([l,q,u])=>`<tr><td>${l}</td><td class="n"><b>${N(q)}</b></td><td>${u}</td></tr>`).join("")}</table><p class="note">${ksRes.rumus}</p>`}
+function ksSave(){if(!ksRes)ksUpd();S.ks.saved.push({id:S.nid++,calc:ksCur.nama,ket:$("#kkt").value,r:ksRes.r,v:ksRes.v,m:ksRes.m});save();$("#kok").textContent="Tersimpan di rekap material."}
+function ksAddItem(){if(!ksRes)ksUpd();const v=ksRes.v[0];if(!v)return;const k=$("#kkt").value;S.items.push({id:S.nid++,name:v.n+(k?" - "+k:""),unit:v.u,vol:+(+v.q).toFixed(3),price:0});save();$("#kok").textContent="Ditambahkan ke Item Pekerjaan. Isi harga satuannya di tab Item & Data."}
+function ksDel(id){S.ks.saved=S.ks.saved.filter(s=>s.id!=id);save();render()}
+function ksPrice(k,v){S.ks.pm[decodeURIComponent(k)]=v;save();render()}
+function ksRekap(){
+const m={};S.ks.saved.forEach(s=>s.m.forEach(x=>{const key=x.n+"|"+x.u;(m[key]=m[key]||{n:x.n,u:x.u,q:0,key}).q+=x.q}));
+let t=0;const rows=Object.values(m).map(a=>{const p=S.ks.pm[a.key]||0,j=a.q*p;t+=j;return `<tr><td>${E(a.n)}</td><td class="n">${N(a.q)}</td><td>${E(a.u)}</td><td><input style="width:110px" type="number" step="any" value="${p||""}" onchange="ksPrice('${encodeURIComponent(a.key)}',+this.value)"></td><td class="n">${N(j,0)}</td></tr>`}).join("")||`<tr><td colspan="5" class="note">Belum ada data.</td></tr>`;
+const list=S.ks.saved.map(s=>`<div class="row" style="padding:6px 0;border-bottom:1px solid var(--bd)"><div><b>${E(s.calc)}</b>${s.ket?" · "+E(s.ket):""}<div class="note">${s.r.map(([l,q,u])=>E(l)+": "+N(q)+" "+E(u)).join(" · ")}</div></div><button class="x" onclick="ksDel(${s.id})">✕</button></div>`).join("");
+return `<div class="card noprint"><b>Hitungan tersimpan</b>${list||`<div class="note">Belum ada hitungan tersimpan.</div>`}</div>
+<div class="kop"><b>REKAP KEBUTUHAN MATERIAL</b><br>${E(S.name)}</div>
+<div class="card sc"><table><tr><th>Material</th><th class="n">Jumlah</th><th>Sat.</th><th>Harga sat. (Rp)</th><th class="n">Jumlah (Rp)</th></tr>${rows}<tr><th colspan="4">Total</th><th class="n">${N(t,0)}</th></tr></table></div>
+<p class="noprint"><button class="b" onclick="pr('portrait')">Cetak / simpan PDF</button></p><p class="note noprint">Koefisien material adalah acuan umum. Cocokkan dengan AHSP/SNI yang berlaku.</p>`}
 
 /* CATATAN HARIAN */
 function dd(){return S.days[pdate]||(S.days[pdate]={})}
